@@ -1,0 +1,36 @@
+{% extends "dash.html" %}
+{% block title %}Value Estimator{% endblock %}
+{% block content %}
+<h4 class="mb-3">Smart Waste Value Estimator</h4>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="eco-card">
+    <label class="form-label">Waste material</label>
+    <select class="form-select mb-3" id="cat">
+      {% for c in cats %}<option value="{{ c.id }}" data-p="{{ c.cur or 0 }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <label class="form-label">Weight (kg)</label>
+    <input class="form-control mb-3" id="wt" type="number" min="0" step="0.1" value="1" inputmode="decimal">
+    <div class="d-flex justify-content-between"><span class="text-muted">Price per kg</span><b id="ppk"></b></div>
+  </div></div>
+  <div class="col-lg-6"><div class="eco-card text-center d-flex flex-column justify-content-center">
+    <div class="text-muted">Estimated value = Weight × Price per kg</div>
+    <div class="big-amt my-2" id="val">₹0.00</div>
+    <div class="small text-muted mb-3" id="formula"></div>
+    <a class="btn btn-eco" id="book" href="#"><i class="bi bi-calendar-plus"></i> Book a pickup</a>
+  </div></div>
+</div>
+<p class="small text-muted mt-3">Prices come from the latest entry in the price table. The final value is fixed by the collector's actual weighing.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+const cat = document.getElementById('cat'), wt = document.getElementById('wt');
+function calc() {
+  const p = parseFloat(cat.selectedOptions[0].dataset.p), w = Math.max(parseFloat(wt.value) || 0, 0);
+  document.getElementById('ppk').textContent = inr(p);
+  document.getElementById('val').textContent = inr(w * p);
+  document.getElementById('formula').textContent = `${w} kg × ${inr(p)}`;
+  document.getElementById('book').href = "{{ url_for('household.book') }}?cat=" + cat.value;
+}
+cat.onchange = calc; wt.oninput = calc; calc();
+</script>
+{% endblock %}

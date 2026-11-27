@@ -1,0 +1,11 @@
+{% extends "dash.html" %}
+{% block title %}Collection History{% endblock %}
+{% block content %}
+<h4 class="mb-3">Collection History</h4>
+<div class="eco-card"><div class="table-responsive"><table class="table table-hover mb-0">
+  <thead><tr><th>#</th><th>Date</th><th>Household</th><th>Material</th><th class="text-end">Weight (kg)</th><th class="text-end">₹/kg</th><th class="text-end">Final value</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.id }}</td><td class="text-nowrap">{{ r.pickup_date|fdate }}</td><td>{{ r.household }}</td><td>{{ r.category }}</td>
+    <td class="text-end">{{ '%g'|format(r.actual_weight) }}</td><td class="text-end">{{ '%g'|format(r.price_per_kg) }}</td><td class="text-end fw-semibold">{{ r.final_value|inr }}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-muted py-4">No completed pickups yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

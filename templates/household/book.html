@@ -1,0 +1,51 @@
+{% extends "dash.html" %}
+{% block title %}Book Pickup{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<h4 class="mb-3">Book Waste Pickup</h4>
+<form method="post" class="row g-3" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="lat" id="lat" value="{{ form.get('lat','') }}"><input type="hidden" name="lng" id="lng" value="{{ form.get('lng','') }}">
+  <div class="col-lg-6"><div class="eco-card">
+    <label class="form-label">Waste category</label>
+    <select class="form-select mb-3" name="category_id" id="cat" required><option value="">Choose...</option>
+      {% for c in cats %}<option value="{{ c.id }}" data-p="{{ c.cur or 0 }}" {{ 'selected' if form.get('category_id')|string == c.id|string }}>{{ c.name }} ({{ c.type }})</option>{% endfor %}</select>
+    <label class="form-label">Approximate weight (kg)</label>
+    <input class="form-control mb-3" type="number" name="weight" id="wt" min="0.1" max="500" step="0.1" value="{{ form.get('weight','') }}" required>
+    <div class="row g-2 mb-3">
+      <div class="col-6"><label class="form-label">Pickup date</label><input class="form-control" type="date" name="date" id="date" value="{{ form.get('date','') }}" required></div>
+      <div class="col-6"><label class="form-label">Pickup time</label><input class="form-control" type="time" name="time" value="{{ form.get('time','') }}" required></div>
+    </div>
+    <label class="form-label">Pickup address</label>
+    <textarea class="form-control mb-3" name="address" rows="3" required>{{ form.get('address') or h.address }}</textarea>
+    <div class="alert alert-success py-2 mb-3">Estimated value: <b id="est">₹0.00</b></div>
+    <button class="btn btn-eco w-100"><i class="bi bi-check2-circle"></i> Submit pickup request</button>
+  </div></div>
+  <div class="col-lg-6"><div class="eco-card"><h6 class="fw-bold">Pin your location (optional)</h6>
+    <p class="small text-muted">Helps the collector navigate. Click the map or use your device location.</p>
+    <button type="button" class="btn btn-outline-eco btn-sm mb-2" id="loc"><i class="bi bi-crosshair"></i> Use my location</button>
+    <div id="map"></div></div></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const cat = document.getElementById('cat'), wt = document.getElementById('wt');
+document.getElementById('date').min = new Date().toISOString().slice(0, 10);
+function est() { const o = cat.selectedOptions[0]; document.getElementById('est').textContent = inr((parseFloat(wt.value) || 0) * (o && o.dataset.p ? parseFloat(o.dataset.p) : 0)); }
+cat.onchange = est; wt.oninput = est; est();
+if (typeof L === 'undefined') {
+  document.getElementById('map').innerHTML = '<div class="p-4 text-muted">Map unavailable offline - the address alone is enough to book.</div>';
+} else {
+  const map = L.map('map').setView([10.9, 78.4], 7); let mk;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© OpenStreetMap contributors'}).addTo(map);
+  const pin = (a, b, zoom) => { if (mk) mk.setLatLng([a, b]); else mk = L.marker([a, b]).addTo(map);
+    document.getElementById('lat').value = a.toFixed(6); document.getElementById('lng').value = b.toFixed(6); if (zoom) map.setView([a, b], 16); };
+  map.on('click', e => pin(e.latlng.lat, e.latlng.lng));
+  document.getElementById('loc').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(
+    p => pin(p.coords.latitude, p.coords.longitude, true), () => alert('Location permission denied.')) : alert('Location not supported.');
+  const la = parseFloat(document.getElementById('lat').value), lo = parseFloat(document.getElementById('lng').value);
+  if (!isNaN(la) && !isNaN(lo)) pin(la, lo, true);
+}
+</script>
+{% endblock %}

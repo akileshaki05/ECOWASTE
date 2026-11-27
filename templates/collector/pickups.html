@@ -1,0 +1,56 @@
+{% extends "dash.html" %}
+{% from "_macros.html" import badge, stepper with context %}
+{% block title %}My Pickups{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h4 class="mb-0">My Pickups</h4>
+  <div><button class="btn btn-accent" id="share"><i class="bi bi-broadcast"></i> Share my location</button>
+    <div class="small text-muted text-end" id="shareNote"></div></div>
+</div>
+<div class="row g-3">
+  {% for r in rows %}
+  <div class="col-lg-6"><div class="eco-card">
+    <div class="d-flex justify-content-between"><b>#{{ r.id }} · {{ r.category }}</b>{{ badge(r.status) }}</div>
+    {{ stepper(r.status) }}
+    <div class="small"><i class="bi bi-person"></i> {{ r.household }} · <a href="tel:{{ r.phone }}">{{ r.phone }}</a></div>
+    <div class="small"><i class="bi bi-calendar-event"></i> {{ r.pickup_date|fdate }} at {{ r.pickup_time|ftime }}</div>
+    <div class="small mb-2"><i class="bi bi-geo-alt"></i> {{ r.address }}</div>
+    <div class="small mb-2">~{{ '%g'|format(r.est_weight) }} kg · current price ₹{{ '%g'|format(r.price or 0) }}/kg</div>
+    <a class="btn btn-outline-eco btn-sm mb-3" target="_blank" rel="noopener"
+      href="{% if r.lat %}https://www.openstreetmap.org/directions?route=%3B{{ r.lat }}%2C{{ r.lng }}{% else %}https://www.openstreetmap.org/search?query={{ r.address|urlencode }}{% endif %}"><i class="bi bi-signpost-2"></i> Navigate on map</a>
+    <form method="post" action="{{ url_for('collector.advance', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if r.status == 'assigned' %}
+      <button class="btn btn-eco w-100"><i class="bi bi-truck"></i> Start trip - mark On the Way</button>
+    {% elif r.status == 'on_the_way' %}
+      <label class="form-label small mb-1">Actual weight collected (kg)</label>
+      <div class="input-group mb-2"><input class="form-control w" type="number" name="weight" min="0.1" max="2000" step="0.1" data-p="{{ r.price or 0 }}" required inputmode="decimal">
+        <button class="btn btn-eco">Mark Collected</button></div>
+      <div class="small text-success fw-semibold">Final value: <span class="fv">₹0.00</span></div>
+    {% elif r.status == 'collected' %}
+      <div class="alert alert-success py-2 small mb-2">Weighed {{ '%g'|format(r.actual_weight) }} kg → final value <b>{{ r.final_value|inr }}</b></div>
+      <button class="btn btn-eco w-100"><i class="bi bi-cash-coin"></i> Complete &amp; pay household (simulated)</button>
+    {% endif %}
+    </form>
+  </div></div>
+  {% else %}<div class="col-12"><div class="eco-card text-center text-muted py-5">No active pickups. <a href="{{ url_for('collector.requests') }}">Browse open requests</a>.</div></div>{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('input.w').forEach(i => i.oninput = () =>
+  i.closest('form').querySelector('.fv').textContent = inr((parseFloat(i.value) || 0) * parseFloat(i.dataset.p)));
+let watch = null, last = 0;
+const note = document.getElementById('shareNote'), btn = document.getElementById('share');
+btn.onclick = () => {
+  if (watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; btn.innerHTML = '<i class="bi bi-broadcast"></i> Share my location'; note.textContent = 'Sharing stopped.'; return; }
+  if (!navigator.geolocation) { note.textContent = 'Location is not supported on this device.'; return; }
+  watch = navigator.geolocation.watchPosition(async p => {
+    if (Date.now() - last < 10000) return; last = Date.now();
+    const r = await postJSON("{{ url_for('collector.location') }}", {lat: p.coords.latitude, lng: p.coords.longitude});
+    note.textContent = r.ok ? 'Location shared at ' + new Date().toLocaleTimeString() : 'Could not share location.';
+  }, () => { note.textContent = 'Location permission denied.'; watch = null; }, {enableHighAccuracy: true});
+  btn.innerHTML = '<i class="bi bi-stop-circle"></i> Stop sharing'; note.textContent = 'Waiting for GPS...';
+};
+</script>
+{% endblock %}

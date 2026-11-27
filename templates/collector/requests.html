@@ -1,0 +1,20 @@
+{% extends "dash.html" %}
+{% block title %}Pickup Requests{% endblock %}
+{% block content %}
+<h4 class="mb-3">Open Pickup Requests</h4>
+<div class="row g-3">
+  {% for r in rows %}
+  <div class="col-md-6 col-xl-4"><div class="eco-card">
+    <div class="d-flex justify-content-between"><b>#{{ r.id }} · {{ r.category }}</b><span class="badge st-pending">Pending</span></div>
+    <div class="small mt-2"><i class="bi bi-person"></i> {{ r.household }}</div>
+    <div class="small"><i class="bi bi-calendar-event"></i> {{ r.pickup_date|fdate }} at {{ r.pickup_time|ftime }}</div>
+    <div class="small"><i class="bi bi-geo-alt"></i> {{ r.address }}</div>
+    <div class="small"><i class="bi bi-box"></i> ~{{ '%g'|format(r.est_weight) }} kg · est. {{ r.est_value|inr }}</div>
+    <div class="d-flex gap-2 mt-3">
+      {% for act, cls, label in [('accept','btn-eco','Accept'),('reject','btn-outline-danger','Reject')] %}
+      <form method="post" action="{{ url_for('collector.respond', rid=r.id, action=act) }}" class="flex-fill"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn {{ cls }} w-100">{{ label }}</button></form>{% endfor %}
+    </div></div></div>
+  {% else %}<div class="col-12"><div class="eco-card text-center text-muted py-5">No open requests right now.</div></div>{% endfor %}
+</div>
+{% endblock %}

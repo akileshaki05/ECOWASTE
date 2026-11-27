@@ -1,0 +1,46 @@
+{% extends ("dash.html" if session.uid else "base.html") %}
+{% block title %}Recycling Centres{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="{{ '' if session.uid else 'container py-4' }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h4 class="mb-0">Recycling Centres</h4>
+    <button class="btn btn-eco" id="near"><i class="bi bi-crosshair"></i> Find near me</button>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7"><div id="map"><noscript>Map needs JavaScript.</noscript></div>
+      <p class="small text-muted mt-2 mb-0" id="mapnote"></p></div>
+    <div class="col-lg-5"><div class="eco-card" id="list" style="max-height:340px;overflow:auto">
+      {% for c in rows %}
+      <div class="py-2 border-bottom"><b>{{ c.name }}</b><div class="small text-muted">{{ c.address }}</div>
+        <div class="small">{{ c.materials or '' }}{% if c.phone %} · <a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% endif %}</div>
+        <a class="small" target="_blank" rel="noopener" href="https://www.openstreetmap.org/directions?route=%3B{{ c.lat }}%2C{{ c.lng }}">Directions</a></div>
+      {% else %}<p class="text-muted">No centres added yet.</p>{% endfor %}
+    </div></div>
+  </div>
+  <p class="small text-muted mt-3">Sample entries are placeholders. Add real centres to the <code>recycling_centres</code> table.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const centres = {{ rows|tojson }};
+if (typeof L === 'undefined') {
+  document.getElementById('map').innerHTML = '<div class="p-4 text-muted">The map could not be loaded (offline?). The list is still available.</div>';
+} else {
+  const map = L.map('map').setView([10.9, 78.4], 7);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© OpenStreetMap contributors'}).addTo(map);
+  centres.forEach(c => L.marker([c.lat, c.lng]).addTo(map).bindPopup('<b>' + c.name.replace(/</g, '&lt;') + '</b>'));
+  document.getElementById('near').onclick = () => {
+    if (!navigator.geolocation) return alert('Location is not supported on this device.');
+    navigator.geolocation.getCurrentPosition(p => {
+      const {latitude: a, longitude: b} = p.coords;
+      L.circleMarker([a, b], {color: '#f4a300'}).addTo(map).bindPopup('You are here');
+      const d = c => Math.hypot(c.lat - a, c.lng - b);
+      const n = [...centres].sort((x, y) => d(x) - d(y))[0];
+      if (n) { map.setView([n.lat, n.lng], 11); document.getElementById('mapnote').textContent = 'Nearest centre: ' + n.name; }
+    }, () => alert('Location permission denied.'));
+  };
+}
+</script>
+{% endblock %}

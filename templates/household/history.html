@@ -1,0 +1,27 @@
+{% extends "dash.html" %}
+{% from "_macros.html" import badge, txn_table with context %}
+{% block title %}Collection History{% endblock %}
+{% block content %}
+<h4 class="mb-3">Collection History</h4>
+<div class="eco-card mb-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>#</th><th>Date</th><th>Material</th><th>Est. kg</th><th>Actual kg</th><th>Est. value</th><th>Final value</th><th>Collector</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in rows %}
+  <tr><td>{{ r.id }}</td><td class="text-nowrap">{{ r.pickup_date|fdate }}</td><td>{{ r.category }}</td><td>{{ '%g'|format(r.est_weight) }}</td>
+    <td>{{ '%g'|format(r.actual_weight) if r.actual_weight is not none else '-' }}</td><td>{{ r.est_value|inr }}</td>
+    <td>{% if r.final_value is not none %}<b>{{ r.final_value|inr }}</b><div class="small text-muted">@ ₹{{ '%g'|format(r.price_per_kg) }}/kg</div>{% else %}-{% endif %}</td>
+    <td>{{ r.collector or '-' }}</td><td>{{ badge(r.status) }}</td>
+    <td class="text-nowrap">
+      {% if r.status == 'completed' %}
+        <a class="btn btn-sm btn-outline-eco" href="{{ url_for('household.receipt', rid=r.id) }}"><i class="bi bi-receipt"></i> Receipt</a>
+        {% if r.rating %}<span class="ms-1 text-warning">{{ '★' * r.rating }}</span>
+        {% else %}<details class="d-inline-block"><summary class="btn btn-sm btn-accent">Rate</summary>
+          <form method="post" action="{{ url_for('household.feedback', rid=r.id) }}" class="eco-card mt-1" style="min-width:230px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select class="form-select mb-2" name="rating" required><option value="">Rating</option>{% for i in [5,4,3,2,1] %}<option value="{{ i }}">{{ '★' * i }}</option>{% endfor %}</select>
+            <textarea class="form-control mb-2" name="comment" rows="2" maxlength="500" placeholder="Feedback (optional)"></textarea>
+            <button class="btn btn-eco btn-sm w-100">Submit</button></form></details>{% endif %}
+      {% endif %}</td></tr>
+  {% else %}<tr><td colspan="10" class="text-center text-muted py-4">No pickups yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+<div class="eco-card"><h6 class="fw-bold">Transaction history</h6>{{ txn_table(txns) }}</div>
+{% endblock %}
